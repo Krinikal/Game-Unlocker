@@ -78,10 +78,11 @@ public class GAMEUNLOCKER implements IXposedHookLoadPackage {
         "com.vng.mlbbvn"
     };
 
-    // Packages to Spoof as Xiaomi 13 Pro
+    // Packages to Spoof as Xiaomi 13 Pro (+ GL hook for Monster Hunter Outlanders)
     private static final String[] packagesToChangeMI13P = {
         "com.levelinfinite.sgameGlobal",
-        "com.tencent.tmgp.sgame"
+        "com.tencent.tmgp.sgame",
+        "com.tencent.mhadv"
     };
 
     // Packages to Spoof as POCO F5
@@ -158,7 +159,8 @@ public class GAMEUNLOCKER implements IXposedHookLoadPackage {
 
         if (Arrays.asList(packagesToChangeMI13P).contains(packageName)) {
             propsToChangeMI13P();
-            XposedBridge.log("Spoofed " + packageName + " as Xiaomi Mi 13 Pro");
+            hookGLStrings();
+            XposedBridge.log("Spoofed " + packageName + " as Xiaomi Mi 13 Pro + GL");
         }
     }
 
@@ -223,6 +225,27 @@ public class GAMEUNLOCKER implements IXposedHookLoadPackage {
     private static void propsToChangeMI13P() {
         setPropValue("MANUFACTURER", "Xiaomi");
         setPropValue("MODEL", "2210132C");
+    }
+
+    // Hook glGetString so the game sees an Adreno GPU instead of radeonsi/Mesa
+    private static void hookGLStrings() {
+        try {
+            XposedHelpers.findAndHookMethod("android.opengl.GLES20", null,
+                "glGetString", int.class, new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
+                        int name = (int) param.args[0];
+                        if (name == 0x1F01) {  // GL_RENDERER
+                            param.setResult("Adreno (TM) 740");
+                        } else if (name == 0x1F00) {  // GL_VENDOR
+                            param.setResult("Qualcomm");
+                        }
+                    }
+                });
+            XposedBridge.log("GL string hook installed");
+        } catch (Throwable t) {
+            XposedBridge.log("GL hook failed: " + t);
+        }
     }
 
     private static void setPropValue(String key, Object value) {
